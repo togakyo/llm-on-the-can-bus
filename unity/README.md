@@ -23,7 +23,7 @@ run-time assurance monitor clamp or kill it in real time.
 
 1. **ホストを起動** (Node 18+):
    ```bash
-   npm run bridge        # udp://0.0.0.0:9200
+   npm run bridge        # udp://127.0.0.1:9200（別の PC の Unity からなら BRIDGE_HOST=0.0.0.0）
    ```
 2. **Unity 2021.3 LTS 以降**でプロジェクトを開く。すぐ試すなら同梱の最小プロジェクト
    `unity/Playground/` を Unity Hub の「Add」でそのまま開けばよい（スクリプトはコピー済み。

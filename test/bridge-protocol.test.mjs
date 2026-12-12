@@ -92,3 +92,12 @@ test('parse: intent/vehicle は正規化され、不正入力は null になる'
   assert.equal(parseClientMessage(Buffer.from('{"type":"unknown"}')), null);
   assert.equal(parseClientMessage(Buffer.from('{"type":"intent","text":""}')), null);
 });
+
+test('parse: 速度やギアが数値でない vehicle は捨てる（停車中に化けて審査が緩むのを防ぐ）', () => {
+  const parse = (o) => parseClientMessage(Buffer.from(JSON.stringify({ type: 'vehicle', ignition: 1, gear: 3, speedKmh: 60, ...o })));
+  for (const bad of [{ speedKmh: 'abc' }, { speedKmh: null }, { speedKmh: undefined }, { speedKmh: '60' }, { gear: 'D' }, { gear: null }]) {
+    assert.equal(parse(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(parse({}).speedKmh, 60);
+  assert.equal(parse({ speedKmh: -3 }).speedKmh, 0);
+});

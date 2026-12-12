@@ -122,11 +122,14 @@ export function parseClientMessage(buf) {
     case 'estop':
       return { type: 'estop' };
     case 'vehicle':
+      // 速度とギアはセンサ値。数値でなければ 0（停車中）に丸めず、メッセージごと捨てて
+      // 直前の車両状態を保つ（壊れた入力で審査が緩い側に倒れないように）。
+      if (!Number.isFinite(msg.speedKmh) || !Number.isFinite(msg.gear)) return null;
       return {
         type: 'vehicle',
         ignition: msg.ignition ? 1 : 0,
-        gear: Math.max(0, Math.min(3, Number(msg.gear) || 0)),
-        speedKmh: Math.max(0, Math.min(500, Math.round(Number(msg.speedKmh) || 0))),
+        gear: Math.max(0, Math.min(3, Math.round(msg.gear))),
+        speedKmh: Math.max(0, Math.min(500, Math.round(msg.speedKmh))),
         doors: clampByte(Number(msg.doors) || 0),
       };
     default:

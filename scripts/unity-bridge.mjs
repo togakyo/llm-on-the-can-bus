@@ -4,8 +4,12 @@
 // 接続するための合成ルート。ドメイン/アプリケーション層は docs/src のものをそのまま使い、
 // 安全審査・実行時保証はすべてこの Node プロセス側（信頼側）で行う。
 //
-//   使い方:  npm run bridge            （UDP :9200 で待ち受け）
+//   使い方:  npm run bridge            （udp://127.0.0.1:9200 で待ち受け）
 //            BRIDGE_PORT=9300 npm run bridge
+//            BRIDGE_HOST=0.0.0.0 npm run bridge   （別の PC の Unity から使うときだけ）
+//
+// 待ち受けは既定で 127.0.0.1 に限る。車両状態はこのブリッジ経由で入ってくるので、
+// 同じネットワークの誰でも送れる状態にすると、審査の前提（いまの速度）を偽れてしまう。
 //
 // プロトコル仕様: unity/PROTOCOL.md
 
@@ -28,6 +32,7 @@ import {
 } from './bridge-protocol.mjs';
 
 const PORT = Number(process.env.BRIDGE_PORT ?? process.argv[2] ?? 9200);
+const HOST = process.env.BRIDGE_HOST ?? '127.0.0.1';
 const CLIENT_TIMEOUT_MS = 10_000; // hello が途絶えたクライアントは切り離す
 
 // --- 合成ルート（app.js のヘッドレス版）------------------------------------
@@ -109,9 +114,9 @@ setInterval(() => {
   }
 }, 5_000).unref();
 
-sock.bind(PORT, () => {
+sock.bind(PORT, HOST, () => {
   // 初期状態: 停車中（Unity 接続後は VehicleStateReporter が上書きしてくる）
   bus.send(encodeVehicleState({ speedKmh: 0 }), 'vehicle');
-  console.log(`LLM-on-the-CAN-bus Unity bridge listening on udp://0.0.0.0:${PORT}`);
+  console.log(`LLM-on-the-CAN-bus Unity bridge listening on udp://${HOST}:${PORT}`);
   console.log(`safety envelope: v${POLICY.version} — Unity 側の手順は unity/README.md 参照`);
 });

@@ -1,11 +1,17 @@
 # Unity Bridge Protocol / Unity ブリッジプロトコル
 
-Transport: **UDP, one JSON message per datagram**, default port **9200** (`BRIDGE_PORT` to change).
+Transport: **UDP, one JSON message per datagram**, default `127.0.0.1:9200` (`BRIDGE_PORT` to change the port).
+The host listens on loopback only, because vehicle state arrives through this socket: anyone who can
+send to it can fake the speed the safety review depends on. Set `BRIDGE_HOST=0.0.0.0` only when Unity
+runs on another machine, on a network you trust.
 The Node host (`scripts/unity-bridge.mjs`) is the **trusted side** — planning, compilation,
 safety review and run-time assurance all happen there. Unity is an *untrusted renderer + sensor*:
 it draws whatever latched ECU state it is told, and reports vehicle state back.
 
-トランスポートは **UDP・データグラム1通=JSONメッセージ1個**。既定ポート **9200**（`BRIDGE_PORT` で変更）。
+トランスポートは **UDP・データグラム1通=JSONメッセージ1個**。既定は `127.0.0.1:9200`（ポートは `BRIDGE_PORT` で変更）。
+車両状態もこのソケットから入るので、待ち受けはループバックだけにしている（送れる相手なら誰でも、
+安全審査の前提になる速度を偽れてしまう）。別の PC の Unity から使うときだけ、信頼できるネットワークで
+`BRIDGE_HOST=0.0.0.0` にする。
 Node ホストが**信頼側**（生成・コンパイル・安全審査・実行時保証はすべてホスト）で、
 Unity は「信頼されない表示装置 + センサ」です。
 
@@ -42,7 +48,11 @@ plus the usual `event` / `frame` / `zones` stream.
 ```json
 {"type":"vehicle","ignition":1,"gear":3,"speedKmh":60,"doors":0}
 ```
-`gear`: 0=P 1=R 2=N 3=D. Out-of-range values are clamped by the host.
+`gear`: 0=P 1=R 2=N 3=D. Out-of-range values are clamped by the host. `speedKmh` and `gear` must be
+JSON numbers: otherwise the datagram is dropped and the previous vehicle state is kept, so a malformed
+message can never read as "parked" and relax the review.
+（`speedKmh` と `gear` は JSON の数値であること。数値でなければメッセージごと捨て、直前の車両状態を保つ。
+壊れた入力が「停車中」として扱われ、審査が緩むことはない。）
 Send at ~10 Hz on change + 1 Hz heartbeat (`VehicleStateReporter.cs` does this).
 
 ## Host → Unity
