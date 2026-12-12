@@ -18,6 +18,7 @@ import { AmbientEcu } from './infrastructure/ecu.js';
 import { Cabin3D } from './infrastructure/cabin3d.js';
 import { DomainEventBus, EVT } from './domain/events.js';
 import { SafetyAuditLog } from './domain/audit.js';
+import { escapeHtml } from './html.js';
 import { ActuationService } from './application/actuation-service.js';
 import { RuntimeAssuranceMonitor } from './application/runtime-monitor.js';
 import {
@@ -133,13 +134,13 @@ function renderSafety() {
     const li = document.createElement('li');
     li.className = `sv sv-${r.verdict}`;
     const tag = { pass: 'PASS', clamp: 'CLAMP', reject: 'REJECT' }[r.verdict];
-    li.innerHTML = `<span class="sv-tag">${tag}</span><span class="sv-zone">${z}</span><span class="sv-reason">${formatReasons(r.reasons)}</span>`;
+    li.innerHTML = `<span class="sv-tag">${tag}</span><span class="sv-zone">${escapeHtml(z)}</span><span class="sv-reason">${escapeHtml(formatReasons(r.reasons))}</span>`;
     list.appendChild(li);
   }
   for (const w of summary.watchdog) {
     const li = document.createElement('li');
     li.className = 'sv sv-clamp';
-    li.innerHTML = `<span class="sv-tag">WDT</span><span class="sv-zone">watchdog</span><span class="sv-reason">${formatReasons([w])}</span>`;
+    li.innerHTML = `<span class="sv-tag">WDT</span><span class="sv-zone">watchdog</span><span class="sv-reason">${escapeHtml(formatReasons([w]))}</span>`;
     list.appendChild(li);
   }
   if (!results.length) list.innerHTML = `<li class="muted">${t('safety.none')}</li>`;
@@ -147,7 +148,7 @@ function renderSafety() {
 
 function flashSafety(msg) {
   const list = $('#safety-list');
-  list.innerHTML = `<li class="sv sv-reject"><span class="sv-tag">STOP</span><span class="sv-reason">${msg}</span></li>`;
+  list.innerHTML = `<li class="sv sv-reject"><span class="sv-tag">STOP</span><span class="sv-reason">${escapeHtml(msg)}</span></li>`;
   $('#safety-summary').textContent = '';
 }
 
@@ -176,7 +177,7 @@ function renderBus() {
     return `<div class="brow ${cls}"><span class="bt">${(frame.t / 1000).toFixed(2)}s</span>` +
       `<span class="bid">${idToHex(frame.id)}</span>` +
       `<span class="bd">${frameToHex(frame)}</span>` +
-      `<span class="bn">${busRowName(frame)}</span></div>`;
+      `<span class="bn">${escapeHtml(busRowName(frame))}</span></div>`;
   }).join('');
   $('#bus-count').textContent = `${bus.txCount} ${t('bus.count')}`;
 }
@@ -188,11 +189,12 @@ audit.onAppend((rec) => {
   const cls = rec.type === EVT.RUNTIME_INTERVENTION || rec.type === EVT.ESTOP_TRIGGERED
     ? 'arow-alert'
     : rec.type === EVT.PROGRAM_REVIEWED ? 'arow-review' : '';
+  // detail には LLM が書いたタイトルやモデル名が入るので、必ずエスケープする
   auditRows.unshift(
-    `<div class="arow ${cls}"><span class="at">#${rec.seq} ${time}</span>` +
-    `<span class="aev">${rec.type}</span>` +
-    `<span class="apid">${rec.programId ?? ''}${rec.policyVersion ? ` · policy v${rec.policyVersion}` : ''}</span>` +
-    `<span class="adet">${rec.detail}</span></div>`,
+    `<div class="arow ${cls}"><span class="at">#${rec.seq} ${escapeHtml(time)}</span>` +
+    `<span class="aev">${escapeHtml(rec.type)}</span>` +
+    `<span class="apid">${escapeHtml(rec.programId ?? '')}${rec.policyVersion ? ` · policy v${escapeHtml(rec.policyVersion)}` : ''}</span>` +
+    `<span class="adet">${escapeHtml(rec.detail)}</span></div>`,
   );
   if (auditRows.length > 60) auditRows.pop();
   $('#audit-log').innerHTML = auditRows.join('');

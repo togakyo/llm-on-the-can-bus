@@ -122,6 +122,7 @@ docs/                       GitHub Pages content (served as-is, no build)
   styles.css                automotive-HMI dark theme
   src/
     i18n.js                 presentation-layer EN/JA dictionary + reason formatting
+    html.js                 presentation-layer HTML escaping for untrusted text (LLM titles, model names)
     domain/                 pure domain layer (see table above)
     application/            actuation-service.js, runtime-monitor.js
     infrastructure/         can.js, planners.js, ecu.js, cabin3d.js (WebGL cabin)

@@ -18,3 +18,5 @@ paths:
 - README の「停車中／60km/h 走行中」の表には、実際の審査結果（PASS / CLAMP / REJECT の件数）を載せている。安全ルールを変えたら、デモで結果を確かめて表を更新する。
 - UI の文言は `docs/src/i18n.js` の英日の辞書に置く。片方の言語だけに文言を足さない。
 - `docs/` は GitHub Pages でそのまま公開される。外部 CDN、ビルド手順、追加の依存を入れない。
+- LLM の出力（プログラムのタイトル、モデル名、rationale）は信頼しない。`innerHTML` で組み立てる行に値を入れるときは、`docs/src/html.js` の `escapeHtml` を必ず通す。`textContent` で足りるならそちらを使う。
+- `docs/index.html` の CSP（`script-src 'self'` など）を緩めない。インラインのスクリプトやスタイル属性、外部のスクリプトを足さない。接続先を増やすときは `connect-src` に明示する。

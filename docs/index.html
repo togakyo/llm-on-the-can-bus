@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
+  <!-- LLM の出力（タイトルなど）は信頼しない。万一 HTML として描画されても、インラインの
+       スクリプトや外部のスクリプトは動かさない。接続先は自分自身とローカル AI（:8000）だけ。 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' http://localhost:8000 http://127.0.0.1:8000; object-src 'none'; base-uri 'none'; form-action 'none'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LLM on the CAN bus — an AI writes the control program, safely</title>
   <meta name="description" content="An LLM writes a fresh CAN control program from your intent. A trusted safety supervisor inspects every frame before it reaches the bus — try to make it do something dangerous." />
