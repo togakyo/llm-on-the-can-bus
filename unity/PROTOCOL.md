@@ -49,7 +49,7 @@ Send at ~10 Hz on change + 1 Hz heartbeat (`VehicleStateReporter.cs` does this).
 
 ### `welcome` — reply to every `hello`
 ```json
-{"type":"welcome","policyVersion":"1.1.0",
+{"type":"welcome","policyVersion":"1.2.0",
  "zones":[{"id":"footwell_fl","canId":960,"label":"足元 左前","forwardField":false}, ...]}
 ```
 The **array order defines `zoneIndex`** used as the phase offset of WIPE/RAINBOW effects.
@@ -77,7 +77,7 @@ Effects are animated **client-side**: re-anchor host time to the local clock via
 ```json
 {"type":"event","name":"RuntimeIntervention","at":1751690000000,
  "detail":"[tx-gate] CLAMP ダッシュボード: ...","verdict":"clamp","phase":"tx-gate",
- "policyVersion":"1.1.0","programId":"p-3"}
+ "policyVersion":"1.2.0","programId":"p-3"}
 ```
 `name` is one of the `EVT` values in `docs/src/domain/events.js`
 (IntentReceived, ProgramGenerated, ProgramCompiled, ProgramReviewed, ProgramDispatched,

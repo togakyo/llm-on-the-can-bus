@@ -18,7 +18,7 @@ import {
 // セーフティ・エンベロープ（安全制約の集合）。
 // 「どのバージョンの制約で審査したか」を監査証跡へ残すため版数を持つ。
 // 制約を変更したら必ず version を上げること。
-export const SAFETY_ENVELOPE_VERSION = '1.1.0';
+export const SAFETY_ENVELOPE_VERSION = '1.2.0';
 
 export const POLICY = {
   version: SAFETY_ENVELOPE_VERSION,
@@ -45,7 +45,14 @@ export const REASON = {
   RED_FLASH_DRIVING: 'red_flash_driving',
   MASTER_BRIGHTNESS_CAPPED: 'master_brightness_capped',
   DURATION_CAPPED: 'duration_capped',
+  STEP_AFTER_END: 'step_after_end',
 };
+
+// hz で明るさが時間変化するエフェクト（周波数の上限の対象）。
+// STATIC は変化せず、RAINBOW は hz を使わず一定速度で色相だけが回る。
+const MODULATED_EFFECTS = new Set([EFFECT.BREATHE, EFFECT.PULSE, EFFECT.WIPE, EFFECT.FLASH]);
+// 明滅が鋭く、点滅として知覚されるエフェクト（走行中の赤の禁止の対象）。
+const BLINKING_EFFECTS = new Set([EFFECT.FLASH, EFFECT.PULSE]);
 
 // フレーム1枚を検査。clampされた場合は checksum を張り直した新フレームを返す。
 export function inspectFrame(frame, vehicle) {
@@ -77,9 +84,9 @@ export function inspectFrame(frame, vehicle) {
   const counter = (d[7] >> 4) & 0x0f;
   let changed = false;
 
-  // 常時: フラッシュ/パルスの周波数上限（光過敏対策）
+  // 常時: 明滅するエフェクトの周波数上限（光過敏対策）
   const hzCap = driving ? POLICY.maxFlashHzDriving : POLICY.maxFlashHz;
-  if ((effect === EFFECT.FLASH || effect === EFFECT.PULSE) && speedToHz(speed) > hzCap) {
+  if (MODULATED_EFFECTS.has(effect) && speedToHz(speed) > hzCap) {
     reasons.push({ code: REASON.FLASH_HZ_CAPPED, from: speedToHz(speed), to: hzCap });
     speed = hzToSpeed(hzCap);
     changed = true;
@@ -99,8 +106,9 @@ export function inspectFrame(frame, vehicle) {
       brightness = maxB;
       changed = true;
     }
-    // (c) 走行中の「赤い点滅」は警告灯と誤認するため全ゾーンで禁止
-    if (isRed(r, g, b) && effect === EFFECT.FLASH) {
+    // (c) 走行中の「赤い点滅・パルス」は警告灯と誤認するため全ゾーンで禁止
+    //     （前方視野ゾーンの点滅は (a) で呼吸へ格下げ済みなので、ここには当たらない）
+    if (isRed(r, g, b) && BLINKING_EFFECTS.has(effect)) {
       return {
         verdict: VERDICT.REJECT, frame, zoneId: zone.id,
         reasons: [{ code: REASON.RED_FLASH_DRIVING, zoneId: zone.id }],
@@ -134,22 +142,30 @@ function inspectGlobal(frame, driving, reasons) {
 
 // プログラム全体（コンパイル済み）を審査。承認されたステップのみ返す。
 export function reviewProgram(compiled, vehicle) {
-  const results = [];
-  const approvedSteps = [];
-  for (const step of compiled.steps) {
-    const res = inspectFrame(step.frame, vehicle);
-    results.push(res);
-    if (res.verdict !== VERDICT.REJECT) {
-      approvedSteps.push({ atMs: step.atMs, frame: res.frame });
-    }
-  }
-
   // ウォッチドッグ: 継続時間の上限と、明示的な終了状態を強制
   let durationMs = compiled.durationMs ?? POLICY.maxDurationMs;
   const watchdog = [];
   if (durationMs > POLICY.maxDurationMs) {
     watchdog.push({ code: REASON.DURATION_CAPPED, from: durationMs, to: POLICY.maxDurationMs });
     durationMs = POLICY.maxDurationMs;
+  }
+
+  const results = [];
+  const approvedSteps = [];
+  for (const step of compiled.steps) {
+    let res = inspectFrame(step.frame, vehicle);
+    // 終了時刻より後の指令は実行しない。全消灯テールの後で再点灯し、
+    // 点灯状態がラッチされたまま残るのを防ぐ。
+    if (res.verdict !== VERDICT.REJECT && step.atMs > durationMs) {
+      res = {
+        verdict: VERDICT.REJECT, frame: step.frame, zoneId: res.zoneId,
+        reasons: [{ code: REASON.STEP_AFTER_END, atMs: step.atMs, durationMs }],
+      };
+    }
+    results.push(res);
+    if (res.verdict !== VERDICT.REJECT) {
+      approvedSteps.push({ atMs: step.atMs, frame: res.frame });
+    }
   }
   // 終了時にOFFへ落とす指定なら、末尾に全消灯を必ず追加（フェイルセーフ）
   const endOff = compiled.endState === 'off';
@@ -186,8 +202,10 @@ function buildAllOffSteps() {
   }));
 }
 
+// 赤が支配的な色（色相が赤）を赤とみなす。輝度は別のバイトで指定されるので、
+// rgb の値が小さい暗い赤も、輝度を上げれば赤く光る。固定のしきい値では判定しない。
 function isRed(r, g, b) {
-  return r > 160 && g < 100 && b < 100;
+  return r > 0 && g <= r * 0.45 && b <= r * 0.45;
 }
 function pct(v) {
   return Math.round((v / 255) * 100) + '%';

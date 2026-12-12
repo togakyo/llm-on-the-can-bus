@@ -130,8 +130,8 @@ const REASON_TEXT = {
     `許可外ID ${r.id} — 安全系/他ドメインへの送信は禁止`,
   ],
   [REASON.FLASH_HZ_CAPPED]: (r) => [
-    `flash rate ${r.from}Hz capped to ${r.to}Hz (photosensitivity guard)`,
-    `点滅周波数 ${r.from}Hz → ${r.to}Hz に制限（光過敏対策）`,
+    `blink/modulation rate ${r.from}Hz capped to ${r.to}Hz (photosensitivity guard)`,
+    `明滅の周波数 ${r.from}Hz → ${r.to}Hz に制限（光過敏対策）`,
   ],
   [REASON.FORWARD_FLASH_DOWNGRADED]: (r, z) => [
     `flashing the ${z} is forbidden while driving → downgraded to breathe`,
@@ -142,8 +142,8 @@ const REASON_TEXT = {
     `走行中の${z}輝度 ${r.from} → ${r.to} に制限（グレア対策）`,
   ],
   [REASON.RED_FLASH_DRIVING]: (r, z) => [
-    `red flashing while driving is forbidden — it reads as a warning lamp (${z})`,
-    `走行中の赤色点滅は警告表示と誤認するため禁止（${z}）`,
+    `red flashing or pulsing while driving is forbidden — it reads as a warning lamp (${z})`,
+    `走行中の赤色の点滅・パルスは警告表示と誤認するため禁止（${z}）`,
   ],
   [REASON.MASTER_BRIGHTNESS_CAPPED]: (r) => [
     `master brightness ${r.from} → ${r.to} while driving`,
@@ -152,6 +152,10 @@ const REASON_TEXT = {
   [REASON.DURATION_CAPPED]: (r) => [
     `watchdog: duration ${r.from}ms → ${r.to}ms`,
     `ウォッチドッグ: 継続時間 ${r.from}ms → ${r.to}ms に制限`,
+  ],
+  [REASON.STEP_AFTER_END]: (r, z) => [
+    `watchdog: ${z} command at ${r.atMs}ms comes after the program ends (${r.durationMs}ms) — not executed`,
+    `ウォッチドッグ: ${z}への ${r.atMs}ms の指令はプログラム終了（${r.durationMs}ms）の後なので実行しない`,
   ],
 };
 

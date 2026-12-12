@@ -110,3 +110,34 @@ test('E-STOP(ALL_OFF)後はラッチが消え、走行開始しても介入対�
   bus.send(encodeVehicleState({ speedKmh: 60, gear: 3 }), 'vehicle');
   assert.ok(!sent.some((f) => f.tag === 'monitor'), 'ラッチ済み状態が無いので介入しない');
 });
+
+test('継続再保証: 停車中に点灯した赤パルスも、走行開始で消灯される', () => {
+  const { bus, monitor, sent } = setup();
+  bus.send(encodeVehicleState({ speedKmh: 0, gear: 0 }), 'vehicle');
+  assert.ok(monitor.send(encodeZoneFrame({
+    zoneId: 'door_fr', r: 150, g: 0, b: 0, brightness: 255,
+    effect: EFFECT.PULSE, speed: hzToSpeed(2),
+  }), 'safety'), '停車中の赤パルスは通る');
+
+  sent.length = 0;
+  bus.send(encodeVehicleState({ speedKmh: 30, gear: 3 }), 'vehicle');
+  const off = sent.find((f) => f.tag === 'monitor' && ZONE_BY_CANID[f.id]?.id === 'door_fr');
+  assert.ok(off, 'モニタが介入フレームを送出する');
+  assert.equal(off.data[3], 0, '輝度0（消灯）へフォールバック');
+});
+
+test('継続再保証: 停車中に5Hzで呼吸していたゾーンは、走行開始で走行中の上限へclampされる', () => {
+  const { bus, monitor, sent } = setup();
+  bus.send(encodeVehicleState({ speedKmh: 0, gear: 0 }), 'vehicle');
+  monitor.send(encodeZoneFrame({
+    zoneId: 'door_fl', r: 40, g: 90, b: 255, brightness: 180,
+    effect: EFFECT.BREATHE, speed: hzToSpeed(POLICY.maxFlashHz),
+  }), 'safety');
+
+  sent.length = 0;
+  bus.send(encodeVehicleState({ speedKmh: 30, gear: 3 }), 'vehicle');
+  const fix = sent.find((f) => f.tag === 'monitor' && ZONE_BY_CANID[f.id]?.id === 'door_fl');
+  assert.ok(fix, 'モニタが介入フレームを送出する');
+  assert.equal(fix.data[4], EFFECT.BREATHE, '呼吸のまま');
+  assert.equal(fix.data[5], hzToSpeed(POLICY.maxFlashHzDriving), '走行中の上限へ');
+});

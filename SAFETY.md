@@ -26,18 +26,26 @@ gear. Above 5 km/h the driving policy applies.
   The compiler already cannot produce one; this is the defense-in-depth double check.
 - **Message integrity** — rolling counter + checksum mismatch → `REJECT`. A frame that was
   tampered with or corrupted after compilation does not get executed.
-- **Flash-frequency cap** — 5 Hz ceiling for `flash` and `pulse` effects → `CLAMP`.
-  This is a photosensitivity guard, not an aesthetic preference.
-- **Watchdog** — a single program is clamped to 30 s. `endState: off` forces an all-off tail so
-  a program cannot leave the cabin latched in an arbitrary state.
+- **Flash-frequency cap** — 5 Hz ceiling for every effect whose brightness is modulated at the
+  requested rate: `flash`, `pulse`, `breathe` and `wipe` → `CLAMP`. This is a photosensitivity
+  guard, not an aesthetic preference, so renaming a flash to a fast "breathe" does not escape it.
+  (`static` does not modulate, and `rainbow` cycles hue at a fixed rate that ignores `hz`.)
+- **Watchdog** — a single program is clamped to 30 s. Any command scheduled after the program
+  ends is `REJECT`ed, and `endState: off` forces an all-off tail, so a program cannot leave the
+  cabin latched in an arbitrary state or relight it after the tail.
 
 ### While driving (> 5 km/h)
 
 - **Flash-frequency cap tightens to 3 Hz** → `CLAMP`.
-- **Red flashing is banned on every zone** → `REJECT`. Red flashing inside a cabin reads as a
-  warning lamp; a lighting program must not be able to imitate one.
+- **Red flashing or pulsing is banned on every zone** → `REJECT`. Red blinking inside a cabin
+  reads as a warning lamp; a lighting program must not be able to imitate one. `pulse` counts as
+  blinking (sharp attack, fast decay), and "red" means a red-dominant hue (green and blue each at
+  most 45% of red) rather than a fixed threshold, because brightness is a separate byte: a dim
+  `rgb(150,0,0)` at full brightness is still a red light.
 - **Forward-field zones** (currently the dashboard) — brightness is capped at 40% (glare guard,
-  `CLAMP`) and `flash` is downgraded to `breathe` (distraction guard, `CLAMP`).
+  `CLAMP`) and `flash` is downgraded to `breathe` (distraction guard, `CLAMP`). The downgrade runs
+  first, so a red `flash` on the dashboard ends up as a dimmed red `breathe` (`CLAMP`), while a
+  red `pulse` there is `REJECT`ed like on any other zone.
 - **Master brightness** is capped at 60% → `CLAMP`.
 
 ### Always available
