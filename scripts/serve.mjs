@@ -3,8 +3,10 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT = new URL('../docs/', import.meta.url).pathname;
+// URL の pathname は %20 などエンコードされたままなので、空白や日本語を含むパスで読めなくなる
+const ROOT = fileURLToPath(new URL('../docs/', import.meta.url));
 const PORT = process.env.PORT || 8080;
 const MIME = {
   '.html': 'text/html; charset=utf-8',
