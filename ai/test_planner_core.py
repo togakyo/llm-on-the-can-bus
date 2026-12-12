@@ -40,6 +40,39 @@ class TestPlannerCore(unittest.TestCase):
         n = c.heuristic_dsl("足元をシアンで点灯")
         self.assertEqual(set(n["actions"][0]["zones"]), {"footwell_fl", "footwell_fr"})
 
+    # ---- DSL 契約: JS・Python・Rust で同じ正規化をする ----------------------
+    def test_normalize_invalid_numbers_fall_back_to_defaults(self):
+        # json.loads は NaN / Infinity を受け付けるので、モデル出力に混ざりうる
+        import json
+        n = c.normalize_dsl(json.loads(
+            '{"durationMs": Infinity, "actions": [{"zones": "all", "color": {"r": NaN, "g": null, "b": true},'
+            ' "brightness": Infinity, "effect": "pulse", "hz": NaN, "startMs": false}]}'
+        ))
+        a = n["actions"][0]
+        self.assertEqual(n["durationMs"], 12000)
+        self.assertEqual(a["brightness"], 70)
+        self.assertEqual(a["hz"], 0.5)
+        self.assertEqual(a["startMs"], 0)
+        self.assertEqual(a["color"], {"r": 255, "g": 170, "b": 30})
+
+    def test_normalize_accepts_numeric_strings(self):
+        a = c.normalize_dsl({"actions": [{"brightness": "40", "hz": " 1.5 ", "effect": "static"}]})["actions"][0]
+        self.assertEqual(a["brightness"], 40)
+        self.assertEqual(a["hz"], 1.5)
+
+    def test_color_vocabulary_matches_js(self):
+        self.assertEqual(c.normalize_dsl({"actions": [{"color": "teal"}]})["actions"][0]["color"],
+                         {"r": 30, "g": 200, "b": 180})
+        for name, rgb in [("みどり", (40, 220, 90)), ("しろ", (255, 245, 230)),
+                          ("むらさき", (170, 60, 255)), ("きいろ", (255, 220, 40))]:
+            self.assertEqual(c.normalize_dsl({"actions": [{"color": name}]})["actions"][0]["color"],
+                             {"r": rgb[0], "g": rgb[1], "b": rgb[2]})
+
+    def test_heuristic_is_case_insensitive(self):
+        a = c.heuristic_dsl("Pulse the Console")["actions"][0]
+        self.assertEqual(a["effect"], "pulse")
+        self.assertEqual(a["zones"], ["console"])
+
 
 if __name__ == "__main__":
     unittest.main()

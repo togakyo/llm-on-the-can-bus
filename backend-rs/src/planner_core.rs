@@ -1,6 +1,6 @@
 //! planner_core — モデル非依存のロジック（プロンプト生成 / JSON抽出 / 正規化 / 規則フォールバック）。
 //!
-//! ML クレートを一切使わないので単体テスト可能。JS 側 docs/src/planner.js /
+//! ML クレートを一切使わないので単体テスト可能。JS 側 docs/src/domain/program.js /
 //! Python 側 ai/planner_core.py と対になる DSL 契約・正規化を Rust で再実装したもの。
 
 use serde_json::{json, Value};
@@ -16,14 +16,15 @@ fn color_lookup(name: &str) -> Option<(i64, i64, i64)> {
     const MAP: &[(&str, (i64, i64, i64))] = &[
         ("red", (255, 40, 40)), ("赤", (255, 40, 40)),
         ("blue", (40, 90, 255)), ("青", (40, 90, 255)),
-        ("green", (40, 220, 90)), ("緑", (40, 220, 90)),
-        ("white", (255, 245, 230)), ("白", (255, 245, 230)),
-        ("purple", (170, 60, 255)), ("紫", (170, 60, 255)),
+        ("green", (40, 220, 90)), ("緑", (40, 220, 90)), ("みどり", (40, 220, 90)),
+        ("white", (255, 245, 230)), ("白", (255, 245, 230)), ("しろ", (255, 245, 230)),
+        ("purple", (170, 60, 255)), ("紫", (170, 60, 255)), ("むらさき", (170, 60, 255)),
         ("pink", (255, 80, 180)), ("ピンク", (255, 80, 180)),
         ("orange", (255, 130, 20)), ("オレンジ", (255, 130, 20)),
         ("amber", (255, 170, 30)), ("アンバー", (255, 170, 30)), ("琥珀", (255, 170, 30)),
-        ("yellow", (255, 220, 40)), ("黄", (255, 220, 40)),
+        ("yellow", (255, 220, 40)), ("黄", (255, 220, 40)), ("きいろ", (255, 220, 40)),
         ("cyan", (40, 220, 235)), ("シアン", (40, 220, 235)), ("水色", (40, 220, 235)),
+        ("teal", (30, 200, 180)),
     ];
     MAP.iter()
         .find(|(k, _)| *k == name || *k == n.as_str())
@@ -205,11 +206,15 @@ pub fn normalize_dsl(raw: &Value) -> Value {
 
 /// 規則ベースのフォールバック（モデル出力が使えない/未使用のとき）。
 pub fn heuristic_dsl(intent: &str) -> Value {
-    let t = intent;
-    let color = ["red","赤","blue","青","green","緑","white","白","purple","紫","pink","ピンク",
-        "orange","オレンジ","amber","アンバー","yellow","黄","cyan","シアン","水色"]
+    // キーワードは英字の大小を区別しない（Python 版の re.I、JS 版の /i と同じ）。
+    // 色名だけは JS / Python と同じく元の文字列で照合する。
+    let lower = intent.to_lowercase();
+    let t = lower.as_str();
+    let color = ["red","赤","blue","青","green","緑","みどり","white","白","しろ","purple","紫","むらさき",
+        "pink","ピンク","orange","オレンジ","amber","アンバー","琥珀","yellow","黄","きいろ",
+        "cyan","シアン","水色","teal"]
         .iter()
-        .find(|w| t.contains(**w))
+        .find(|w| intent.contains(**w))
         .and_then(|w| color_lookup(w))
         .unwrap_or(AMBER);
 
@@ -237,7 +242,7 @@ pub fn heuristic_dsl(intent: &str) -> Value {
         else { 0.6 };
 
     normalize_dsl(&json!({
-        "title": t.chars().take(16).collect::<String>(),
+        "title": intent.chars().take(16).collect::<String>(),
         "rationale": "rule-based fallback",
         "durationMs": if effect == "flash" { 6000 } else { 12000 },
         "endState": if effect == "flash" { "off" } else { "hold" },
@@ -297,6 +302,45 @@ mod tests {
         assert_eq!(n["actions"][0]["effect"], "flash");
         assert_eq!(n["endState"], "off");
         assert_eq!(n["actions"][0]["color"], json!({"r":255,"g":40,"b":40}));
+    }
+
+    // ---- DSL 契約: JS・Python・Rust で同じ正規化をする ----------------------
+    #[test]
+    fn normalize_invalid_numbers_fall_back_to_defaults() {
+        let n = normalize_dsl(&json!({"durationMs": null, "actions": [{
+            "zones": "all", "color": {"r": null, "g": "", "b": true},
+            "brightness": null, "effect": "pulse", "hz": false, "startMs": "NaN"
+        }]}));
+        let a = &n["actions"][0];
+        assert_eq!(n["durationMs"], 12000);
+        assert_eq!(a["brightness"], 70);
+        assert_eq!(a["hz"], 0.5);
+        assert_eq!(a["startMs"], 0);
+        assert_eq!(a["color"], json!({"r": 255, "g": 170, "b": 30}));
+    }
+
+    #[test]
+    fn normalize_accepts_numeric_strings() {
+        let n = normalize_dsl(&json!({"actions": [{"brightness": "40", "hz": " 1.5 ", "effect": "static"}]}));
+        assert_eq!(n["actions"][0]["brightness"], 40);
+        assert_eq!(n["actions"][0]["hz"], 1.5);
+    }
+
+    #[test]
+    fn color_vocabulary_matches_js() {
+        let color = |name: &str| normalize_dsl(&json!({"actions": [{"color": name}]}))["actions"][0]["color"].clone();
+        assert_eq!(color("teal"), json!({"r": 30, "g": 200, "b": 180}));
+        assert_eq!(color("みどり"), json!({"r": 40, "g": 220, "b": 90}));
+        assert_eq!(color("しろ"), json!({"r": 255, "g": 245, "b": 230}));
+        assert_eq!(color("むらさき"), json!({"r": 170, "g": 60, "b": 255}));
+        assert_eq!(color("きいろ"), json!({"r": 255, "g": 220, "b": 40}));
+    }
+
+    #[test]
+    fn heuristic_is_case_insensitive() {
+        let n = heuristic_dsl("Pulse the Console");
+        assert_eq!(n["actions"][0]["effect"], "pulse");
+        assert_eq!(n["actions"][0]["zones"], json!(["console"]));
     }
 
     #[test]

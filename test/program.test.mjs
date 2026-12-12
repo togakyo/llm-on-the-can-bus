@@ -69,3 +69,28 @@ test('集約: 全フレーム破棄なら rejected になり実行へ進めな�
   assert.equal(p.status, PROGRAM_STATUS.REJECTED);
   assert.throws(() => p.markActive(), /invalid transition/);
 });
+
+// ---- DSL 契約: JS・Python・Rust で同じ正規化をする --------------------------
+// 数値と数値の文字列だけを受け付け、それ以外（null・空文字・真偽値・NaN）は既定値に戻す。
+
+test('腐敗防止層: null・空文字・真偽値は 0 ではなく既定値になる', () => {
+  const dsl = normalizeDsl({
+    durationMs: null,
+    actions: [{
+      zones: 'all', color: { r: null, g: '', b: true },
+      brightness: null, effect: 'pulse', hz: false, startMs: null,
+    }],
+  });
+  assert.equal(dsl.durationMs, 12000);
+  const a = dsl.actions[0];
+  assert.equal(a.brightness, 70);
+  assert.equal(a.hz, 0.5);
+  assert.equal(a.startMs, 0);
+  assert.deepEqual(a.color, { r: 255, g: 170, b: 30 });
+});
+
+test('腐敗防止層: 数値の文字列は数値として受け付ける', () => {
+  const a = normalizeDsl({ actions: [{ zones: 'all', color: 'white', brightness: '40', effect: 'static', hz: ' 1.5 ' }] }).actions[0];
+  assert.equal(a.brightness, 40);
+  assert.equal(a.hz, 1.5);
+});

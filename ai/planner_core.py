@@ -1,10 +1,11 @@
 """planner_core.py — モデル非依存のロジック（プロンプト生成 / JSON抽出 / 正規化 / 規則フォールバック）。
 
 torch/transformers を import しないので、モデル無しでも単体テストできる。
-JS 側の docs/src/planner.js の DSL 契約・正規化と対になる実装。
+JS 側の docs/src/domain/program.js（normalizeDsl・COLORS）の DSL 契約・正規化と対になる実装。
 """
 from __future__ import annotations
 import json
+import math
 import re
 from typing import Any
 
@@ -17,14 +18,15 @@ VALID_EFFECTS = {"static", "breathe", "pulse", "wipe", "flash", "rainbow"}
 COLORS = {
     "red": (255, 40, 40), "赤": (255, 40, 40),
     "blue": (40, 90, 255), "青": (40, 90, 255),
-    "green": (40, 220, 90), "緑": (40, 220, 90),
-    "white": (255, 245, 230), "白": (255, 245, 230),
-    "purple": (170, 60, 255), "紫": (170, 60, 255),
+    "green": (40, 220, 90), "緑": (40, 220, 90), "みどり": (40, 220, 90),
+    "white": (255, 245, 230), "白": (255, 245, 230), "しろ": (255, 245, 230),
+    "purple": (170, 60, 255), "紫": (170, 60, 255), "むらさき": (170, 60, 255),
     "pink": (255, 80, 180), "ピンク": (255, 80, 180),
     "orange": (255, 130, 20), "オレンジ": (255, 130, 20),
     "amber": (255, 170, 30), "アンバー": (255, 170, 30), "琥珀": (255, 170, 30),
-    "yellow": (255, 220, 40), "黄": (255, 220, 40),
+    "yellow": (255, 220, 40), "黄": (255, 220, 40), "きいろ": (255, 220, 40),
     "cyan": (40, 220, 235), "シアン": (40, 220, 235), "水色": (40, 220, 235),
+    "teal": (30, 200, 180),
 }
 
 DSL_SCHEMA_HINT = {
@@ -125,18 +127,32 @@ def extract_json(text: str) -> dict | None:
     return None
 
 
-def _clamp_int(v: Any, lo: int, hi: int, default: int) -> int:
+def _to_number(v: Any) -> float | None:
+    """数値と数値の文字列だけを有限の float にする（JS / Rust の実装と同じ規則）。
+
+    bool は int のサブクラスなので明示的に除く。json.loads は NaN / Infinity を
+    受け付けるため、有限でない値もここで弾く（int(round(inf)) は OverflowError）。
+    """
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        return None
     try:
-        n = int(round(float(v)))
-    except (TypeError, ValueError):
+        n = float(v)
+    except ValueError:
+        return None
+    return n if math.isfinite(n) else None
+
+
+def _clamp_int(v: Any, lo: int, hi: int, default: int) -> int:
+    n = _to_number(v)
+    if n is None:
         return default
-    return max(lo, min(hi, n))
+    # round() は偶数丸め（50.5 → 50）なので、JS の Math.round と同じ四捨五入にする
+    return max(lo, min(hi, math.floor(n + 0.5)))
 
 
 def _clamp_num(v: Any, lo: float, hi: float, default: float) -> float:
-    try:
-        n = float(v)
-    except (TypeError, ValueError):
+    n = _to_number(v)
+    if n is None:
         return default
     return max(lo, min(hi, n))
 

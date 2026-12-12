@@ -109,12 +109,20 @@ function normalizeColorField(c) {
   return { r: COLORS.amber[0], g: COLORS.amber[1], b: COLORS.amber[2] };
 }
 
+// 数値と数値の文字列だけを受け付ける。Number(null) や Number('') は 0 になるので、
+// そのまま使うと「値が欠けている」が「0」に化ける（輝度0・継続200ms など）。
+// Python / Rust の実装と同じく、それ以外は NaN として既定値に戻す。
+function toNumber(v) {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '') return Number(v);
+  return NaN;
+}
 function clampInt(v, lo, hi, def) {
-  const n = Math.round(Number(v));
+  const n = Math.round(toNumber(v));
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
 }
 function clampNum(v, lo, hi, def) {
-  const n = Number(v);
+  const n = toNumber(v);
   return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : def;
 }
 
