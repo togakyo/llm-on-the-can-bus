@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(npm test)",
+      "Bash(npm test *)",
+      "Bash(node --test *)",
+      "Bash(python3 -m unittest discover -s ai -q)",
+      "Bash(cargo test --manifest-path backend-rs/Cargo.toml)",
+      "Bash(cargo test --manifest-path backend-rs/Cargo.toml *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh api *)"
+    ],
+    "deny": [
+      "Bash(cansend *)",
+      "Bash(cangen *)",
+      "Bash(canplayer *)",
+      "Bash(cansequence *)",
+      "Bash(ip link set *can*)",
+      "Bash(sudo ip link set *can*)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/verify-on-stop.mjs\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
